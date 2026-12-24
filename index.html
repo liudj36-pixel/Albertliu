@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>風之谷與天空之城：四人組隊大富翁尋寶</title>
+  <style>
+    :root {
+      --sky-top: #7ec8e3;
+      --sky-mid: #cbeeff;
+      --meadow: #78b86b;
+      --meadow-dark: #4f8a48;
+      --parchment: #fbf5e6;
+      --parchment-edge: #d8c39e;
+      --ink: #2b3a3b;
+      --gold: #e6a82e;
+      --accent-red: #d9534f;
+      --accent-blue: #3b6e8c;
+      --shadow: 0 10px 26px rgba(34, 58, 66, 0.18);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 18% 12%, rgba(255, 252, 232, 0.9) 0%, rgba(255, 252, 232, 0) 35%),
+        radial-gradient(circle at 82% 18%, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0) 30%),
+        linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 46%, #e7f6d5 72%, var(--meadow) 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px;
+      overflow-x: hidden;
+    }
+
+    .clouds {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    .cloud {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.65);
+      border-radius: 999px;
+      filter: blur(2px);
+      animation: drift linear infinite;
+    }
+
+    .cloud::before,
+    .cloud::after {
+      content: "";
+      position: absolute;
+      background: inherit;
+      border-radius: 999px;
+    }
+
+    .cloud::before {
+      width: 55%;
+      height: 140%;
+      top: -45%;
+      left: 16%;
+    }
+
+    .cloud::after {
+      width: 45%;
+      height: 115%;
+      top: -28%;
+      right: 14%;
+    }
+
+    @keyframes drift {
+      from { transform: translateX(-220px); }
+      to { transform: translateX(calc(100vw + 240px)); }
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 1040px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    header.topbar {
+      background: rgba(251, 245, 230, 0.92);
+      border: 2px solid var(--parchment-edge);
+      border-radius: 20px;
+      padding: 10px 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: clamp(1.1rem, 2.4vw, 1.55rem);
+      letter-spacing: 0.04em;
+      color: #21424a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .title-group p {
+      margin: 2px 0 0;
+      font-size: 0.85rem;
+      color: #4d6a6c;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      font-family: inherit;
+      border: none;
+      cursor: pointer;
+      border-radius: 14px;
+      font-weight: 700;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.2s ease;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: #fff9ec;
+      color: #2c4a52;
+      border: 2px solid #cbb48b;
+      padding: 8px 14px;
+      font-size: 0.9rem;
+    }
+
+    .board-shell {
+      position: relative;
+      background: linear-gradient(155deg, rgba(251, 245, 230, 0.92), rgba(233, 244, 217, 0.92));
+      border: 3px solid #b99f72;
+      border-radius: 28px;
+      padding: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .board-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-rows: repeat(5, minmax(74px, 1fr));
+      gap: 8px;
+    }
+
+    .tile {
+      position: relative;
+      background: var(--parchment);
+      border: 2px solid #cbb68f;
+      border-radius: 16px;
+      padding: 6px 7px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+      overflow: hidden;
+    }
+
+    .tile.quest {
+      background: linear-gradient(180deg, #fff6d6 0%, #f7e3a8 100%);
+      border-color: #d69d2c;
+    }
+
+    .tile.quest.done {
+      background: linear-gradient(180deg, #e7f6e3 0%, #c6e6bf 100%);
+      border-color: #4f8a48;
+    }
+
+    .tile.treasure {
+      background: linear-gradient(180deg, #ffe8b8 0%, #f3b549 100%);
+      border-color: #b87314;
+    }
+
+    .tile.start {
+      background: linear-gradient(180deg, #e2f4f8 0%, #bce3ec 100%);
+      border-color: #3b6e8c;
+    }
+
+    .tile.event {
+      background: linear-gradient(180deg, #f3ecff 0%, #dfd1f8 100%);
+      border-color: #8c6bb1;
+    }
+
+    .tile-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #5b6d6e;
+    }
+
+    .tile-name {
+      font-size: clamp(0.74rem, 1.3vw, 0.92rem);
+      font-weight: 800;
+      text-align: center;
+      line-height: 1.2;
+      color: #21383c;
+    }
+
+    .tile-badge {
+      font-size: 0.68rem;
+      text-align: center;
+      padding: 2px 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.78);
+      color: #385154;
+      align-self: center;
+    }
+
+    .tokens {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 2px;
+      min-height: 22px;
+    }
+
+    .token {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+      display: grid;
+      place-items: center;
+      font-size: 0.65rem;
+      font-weight: 900;
+      color: #fff;
+    }
+
+    .center-hub {
+      grid-column: 2 / 5;
+      grid-row: 2 / 5;
+      background:
+        radial-gradient(circle at 50% 25%, rgba(255, 255, 255, 0.85), rgba(244, 236, 214, 0.92));
+      border: 2px dashed #b99f72;
+      border-radius: 22px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .party-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .member-card {
+      background: rgba(255, 255, 255, 0.82);
+      border: 1.5px solid #d5c29f;
+      border-radius: 14px;
+      padding: 5px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      text-align: center;
+    }
+
+    .member-card svg {
+      width: 44px;
+      height: 44px;
+    }
+
+    .member-name {
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: #263f43;
+    }
+
+    .member-role {
+      font-size: 0.64rem;
+      color: #63797b;
+    }
+
+    .hub-middle {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-around;
+      gap: 10px;
+    }
+
+    .keys-box {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .keys-label {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #365054;
+    }
+
+    .keys-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .key-pill {
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      background: #e6dfd1;
+      color: #7c7568;
+      border: 1.5px solid #c5b9a3;
+    }
+
+    .key-pill.collected {
+      background: #fff1c2;
+      color: #8a5600;
+      border-color: #d69d2c;
+      box-shadow: 0 2px 6px rgba(214, 157, 44, 0.35);
+    }
+
+    .dice-area {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .dice {
+      width: 58px;
+      height: 58px;
+      border-radius: 16px;
+      background: #fffdf7;
+      border: 2.5px solid #3c5e63;
+      box-shadow: 0 5px 0 #3c5e63;
+      display: grid;
+      place-items: center;
+      font-size: 1.7rem;
+      font-weight: 900;
+      color: #21383c;
+    }
+
+    .dice.rolling {
+      animation: shake 0.35s ease-in-out infinite;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: rotate(-8deg) scale(1.04); }
+      50% { transform: rotate(8deg) scale(1.08); }
+    }
+
+    .btn-roll {
+      background: linear-gradient(180deg, #f3b549 0%, #d98a1c 100%);
+      color: #fffdf7;
+      padding: 12px 20px;
+      font-size: 1.05rem;
+      box-shadow: 0 4px 0 #9f610c;
+    }
+
+    .log-box {
+      background: rgba(255, 253, 247, 0.9);
+      border: 1.5px solid #d5c29f;
+      border-radius: 14px;
+      padding: 8px 12px;
+      font-size: 0.88rem;
+      line-height: 1.4;
+      color: #264246;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 38, 44, 0.56);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 560px;
+      background: #fbf5e6;
+      border: 3px solid #c5a874;
+      border-radius: 24px;
+      padding: 20px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.32);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-tag {
+      display: inline-block;
+      align-self: flex-start;
+      background: #e7f3e4;
+      color: #2f6132;
+      border: 1.5px solid #78b86b;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+
+    .modal h2 {
+      margin: 0;
+      font-size: 1.3rem;
+      color: #203b40;
+    }
+
+    .modal-prompt {
+      background: #fffdf7;
+      border: 1.5px solid #dcc8a4;
+      border-radius: 16px;
+      padding: 14px;
+      font-size: 1.05rem;
+      line-height: 1.55;
+      color: #22393d;
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .option-btn {
+      background: #fff9ec;
+      color: #233e43;
+      border: 2px solid #c6ae84;
+      padding: 12px;
+      font-size: 0.98rem;
+      text-align: left;
+      line-height: 1.35;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      background: #fff0c7;
+      border-color: #d98a1c;
+    }
+
+    .modal-feedback {
+      min-height: 24px;
+      font-weight: 800;
+      font-size: 0.96rem;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #569c65 0%, #3b7749 100%);
+      color: #fff;
+      padding: 10px 18px;
+      font-size: 0.98rem;
+    }
+
+    @media (max-width: 760px) {
+      .board-grid {
+        grid-template-rows: repeat(5, minmax(60px, 1fr));
+        gap: 5px;
+      }
+      .center-hub {
+        padding: 8px;
+      }
+      .member-card svg {
+        width: 34px;
+        height: 34px;
+      }
+      .options-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="clouds" aria-hidden="true">
+    <div class="cloud" style="width:160px;height:44px;top:8%;animation-duration:46s;animation-delay:-10s;"></div>
+    <div class="cloud" style="width:210px;height:54px;top:22%;animation-duration:62s;animation-delay:-28s;"></div>
+    <div class="cloud" style="width:130px;height:36px;top:14%;animation-duration:38s;animation-delay:-4s;"></div>
+  </div>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="title-group">
+        <h1>🌿 風之谷與天空之城：四人組隊大富翁尋寶</h1>
+        <p>兩位紅衣女孩＋小哥哥＋粉紅洋裝小妹妹｜闖過 4 關（加法→四則、拼音→造句）集滿鑰匙開寶藏</p>
+      </div>
+      <div class="controls">
+        <button class="btn-secondary" id="soundBtn" type="button">🔊 音效：開</button>
+        <button class="btn-secondary" id="rulesBtn" type="button">📜 規則</button>
+        <button class="btn-secondary" id="resetBtn" type="button">↺ 重新開始</button>
+      </div>
+    </header>
+
+    <main class="board-shell">
+      <div class="board-grid" id="boardGrid">
+        <section class="center-hub" id="centerHub">
+          <div class="party-strip" id="partyStrip"></div>
+
+          <div class="hub-middle">
+            <div class="keys-box">
+              <div class="keys-label">🗝️ 團隊鑰匙進度</div>
+              <div class="keys-row" id="keysRow"></div>
+            </div>
+            <div class="dice-area">
+              <div class="dice" id="diceBox">🎲</div>
+              <button class="btn-roll" id="rollBtn" type="button">擲骰前進</button>
+            </div>
+          </div>
+
+          <div class="log-box" id="logBox">
+            歡迎來到風之谷！四位小朋友一起出發，收集 4 把鑰匙後前往天空寶藏吧！
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <span class="modal-tag" id="modalTag">關卡</span>
+      <h2 id="modalTitle">標題</h2>
+      <div class="modal-prompt" id="modalPrompt">題目內容</div>
+      <div class="options-grid" id="modalOptions"></div>
+      <div class="modal-feedback" id="modalFeedback"></div>
+      <div class="modal-footer">
+        <button class="btn-primary" id="modalCloseBtn" type="button" style="display:none;">繼續冒險</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PARTY = [
+      { id: "girl1", name: "紅帽T女孩", role: "風之領隊", color: "#d9534f", shirt: "#d64541", hair: "#2f241d", style: "hoodie" },
+      { id: "girl2", name: "橘紅衣女孩", role: "觀察小隊員", color: "#e06d3b", shirt: "#e06236", hair: "#2b211a", style: "bangs" },
+      { id: "boy", name: "灰藍衣哥哥", role: "導航小幫手", color: "#4a6fa5", shirt: "#537599", hair: "#1f1d1c", style: "boy" },
+      { id: "girl3", name: "粉紅裙妹妹", role: "幸運小精靈", color: "#e27fa8", shirt: "#f29bc0", hair: "#2b2024", style: "pigtails" }
+    ];
+
+    function characterSVG(m) {
+      const extraHair =
+        m.style === "pigtails"
+          ? `<circle cx="14" cy="20" r="6" fill="${m.hair}"/><circle cx="50" cy="20" r="6" fill="${m.hair}"/>`
+          : m.style === "hoodie"
+          ? `<path d="M16 34 Q32 28 48 34 L50 56 L14 56 Z" fill="${m.shirt}" opacity="0.45"/>`
+          : "";
+      const bangs =
+        m.style === "boy"
+          ? `<path d="M19 21 Q32 11 45 21 L44 15 Q32 8 20 15 Z" fill="${m.hair}"/>`
+          : `<path d="M19 23 Q32 17 45 23 L45 14 Q32 7 19 14 Z" fill="${m.hair}"/>`;
+      return `
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="32" r="30" fill="#eef7ea" stroke="#c2d6b8" stroke-width="2"/>
+          ${extraHair}
+          <path d="M17 58 C18 42, 46 42, 47 58 Z" fill="${m.shirt}"/>
+          <circle cx="32" cy="26" r="14" fill="#fbd7be"/>
+          ${bangs}
+          <circle cx="27" cy="28" r="2.2" fill="#23292a"/>
+          <circle cx="37" cy="28" r="2.2" fill="#23292a"/>
+          <path d="M28 34 Q32 37 36 34" stroke="#8b4d47" stroke-width="2" fill="none" stroke-linecap="round"/>
+        </svg>
+      `;
+    }
+
+    const RING_COORDS = [
+      [1,1],[1,2],[1,3],[1,4],[1,5],
+      [2,5],[3,5],[4,5],[5,5],
+      [5,4],[5,3],[5,2],[5,1],
+      [4,1],[3,1],[2,1]
+    ];
+
+    const QUESTS = {
+      q1: {
+        keyName: "第1關：加法",
+        tag: "數學・入門加法",
+        title: "風之草原的果實加法",
+        prompt: "紅帽T女孩在草地採了 18 顆蘋果，橘紅衣女孩又找到 27 顆，一共有幾顆蘋果？",
+        options: ["45 顆", "35 顆", "43 顆", "55 顆"],
+        answer: 0,
+        explain: "18 + 27 = 45，團隊順利拿到第一把「草原鑰匙」！"
+      },
+      q2: {
+        keyName: "第2關：拼音",
+        tag: "國語・注音拼音",
+        title: "浮空石碑的拼音密碼",
+        prompt: "下面哪一個注音拼讀可以拼出「飛翔」？",
+        options: ["ㄈㄟ ㄒㄧㄤˊ", "ㄈㄟ ㄑㄧㄤˊ", "ㄏㄟ ㄒㄧㄤˊ", "ㄈㄟ ㄕㄤˊ"],
+        answer: 0,
+        explain: "「飛」是 ㄈㄟ、「翔」是 ㄒㄧㄤˊ，順利解開第二把「雲朵鑰匙」！",
+        randomPool: [
+          {
+            prompt: "下面哪一個注音拼讀是「森林」？",
+            options: ["ㄙㄣ ㄌㄧㄣˊ", "ㄕㄣ ㄌㄧㄣˊ", "ㄙㄣ ㄋㄧㄣˊ", "ㄙㄥ ㄌㄧㄣˊ"],
+            answer: 0,
+            explain: "「森」是 ㄙㄣ、「林」是 ㄌㄧㄣˊ，答對啦！"
+          }
+        ]
+      },
+      q3: {
+        keyName: "第3關：四則",
+        tag: "數學・四則運算",
+        title: "天空之城的齒輪算式",
+        prompt: "先算括號再算乘除：( 12 + 8 ) × 3 − 10 等於多少？",
+        options: ["50", "38", "60", "26"],
+        answer: 0,
+        explain: "(12 + 8) × 3 − 10 = 20 × 3 − 10 = 60 − 10 = 50，拿到第三把「齒輪鑰匙」！",
+        randomPool: [
+          {
+            prompt: "算算看：48 ÷ 6 + 9 × 2 等於多少？",
+            options: ["26", "34", "17", "40"],
+            answer: 0,
+            explain: "48 ÷ 6 = 8、9 × 2 = 18，8 + 18 = 26！"
+          }
+        ]
+      },
+      q4: {
+        keyName: "第4關：造句",
+        tag: "國語・造樣造句",
+        title: "守望塔的造樣造句",
+        prompt: "例句：「微風吹過山谷，樹葉像跳舞一樣搖擺。」下面哪一句最符合造樣造句？",
+        options: [
+          "陽光灑滿操場，操場像鋪了一層金粉。",
+          "因為下雨了，所以我帶傘。",
+          "今天天氣很好，我們去公園。",
+          "小狗在叫，貓在睡覺。"
+        ],
+        answer: 0,
+        explain: "用「……像……一樣」的譬喻句式最到位！集滿四把鑰匙了！"
+      }
+    };
+
+    const TILES = [
+      { id: 0, name: "風之起點", badge: "起點", type: "start" },
+      { id: 1, name: "加法關卡", badge: "關卡1", type: "quest", questId: "q1" },
+      { id: 2, name: "順風補給", badge: "事件", type: "event" },
+      { id: 3, name: "拼音關卡", badge: "關卡2", type: "quest", questId: "q2" },
+      { id: 4, name: "雲朵微風", badge: "事件", type: "event" },
+      { id: 5, name: "四則關卡", badge: "關卡3", type: "quest", questId: "q3" },
+      { id: 6, name: "小狐狸指引", badge: "事件", type: "event" },
+      { id: 7, name: "造句關卡", badge: "關卡4", type: "quest", questId: "q4" },
+      { id: 8, name: "天空寶藏", badge: "終點", type: "treasure" },
+      { id: 9, name: "加法複習", badge: "關卡1", type: "quest", questId: "q1" },
+      { id: 10, name: "野餐休息", badge: "事件", type: "event" },
+      { id: 11, name: "拼音複習", badge: "關卡2", type: "quest", questId: "q2" },
+      { id: 12, name: "飛艇氣流", badge: "事件", type: "event" },
+      { id: 13, name: "四則複習", badge: "關卡3", type: "quest", questId: "q3" },
+      { id: 14, name: "彩虹橋", badge: "事件", type: "event" },
+      { id: 15, name: "造句複習", badge: "關卡4", type: "quest", questId: "q4" }
+    ];
+
+    const state = {
+      pos: 0,
+      keys: { q1: false, q2: false, q3: false, q4: false },
+      busy: false,
+      sound: true
+    };
+
+    let audioCtx = null;
+    function playTone(freq, duration = 0.14, type = "triangle") {
+      if (!state.sound) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (_) {}
+    }
+
+    const boardGrid = document.getElementById("boardGrid");
+    const partyStrip = document.getElementById("partyStrip");
+    const keysRow = document.getElementById("keysRow");
+    const diceBox = document.getElementById("diceBox");
+    const rollBtn = document.getElementById("rollBtn");
+    const logBox = document.getElementById("logBox");
+    const modalBackdrop = document.getElementById("modalBackdrop");
+    const modalTag = document.getElementById("modalTag");
+    const modalTitle = document.getElementById("modalTitle");
+    const modalPrompt = document.getElementById("modalPrompt");
+    const modalOptions = document.getElementById("modalOptions");
+    const modalFeedback = document.getElementById("modalFeedback");
+    const modalCloseBtn = document.getElementById("modalCloseBtn");
+
+    function buildBoard() {
+      [...boardGrid.querySelectorAll(".tile")].forEach(el => el.remove());
+      TILES.forEach((tile, idx) => {
+        const [r, c] = RING_COORDS[idx];
+        const el = document.createElement("div");
+        el.className = `tile ${tile.type}`;
+        el.id = `tile-${idx}`;
+        el.style.gridRow = r;
+        el.style.gridColumn = c;
+        el.innerHTML = `
+          <div class="tile-top"><span>#${idx + 1}</span><span>${tile.badge}</span></div>
+          <div class="tile-name">${tile.name}</div>
+          <div class="tokens" id="tokens-${idx}"></div>
+        `;
+        boardGrid.appendChild(el);
+      });
+
+      partyStrip.innerHTML = PARTY.map(m => `
+        <div class="member-card">
+          ${characterSVG(m)}
+          <div class="member-name">${m.name}</div>
+          <div class="member-role">${m.role}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderState() {
+      Object.keys(QUESTS).forEach(qId => {
+        const collected = state.keys[qId];
+        document.querySelectorAll(`.tile[data-quest="${qId}"]`).forEach(el => {
+          el.classList.toggle("done", collected);
+        });
+      });
+
+      document.querySelectorAll(".tokens").forEach(el => (el.innerHTML = ""));
+      const targetTokens = document.getElementById(`tokens-${state.pos}`);
+      if (targetTokens) {
+        PARTY.forEach((m, i) => {
+          const tok = document.createElement("span");
+          tok.className = "token";
+          tok.style.background = m.color;
+          tok.textContent = i + 1;
+          targetTokens.appendChild(tok);
+        });
+      }
+
+      TILES.forEach((t, idx) => {
+        const el = document.getElementById(`tile-${idx}`);
+        if (t.questId) el.dataset.quest = t.questId;
+        if (t.questId && state.keys[t.questId]) el.classList.add("done");
+        else el.classList.remove("done");
+      });
+
+      keysRow.innerHTML = Object.entries(QUESTS).map(([id, q]) => {
+        const ok = state.keys[id];
+        return `<span class="key-pill ${ok ? "collected" : ""}">${ok ? "🗝️" : "🔒"} ${q.keyName.split("：")[1]}</span>`;
+      }).join("");
+    }
+
+    function openModal({ tag, title, prompt, options = [], onSelect, closeLabel = "繼續冒險" }) {
+      modalTag.textContent = tag;
+      modalTitle.textContent = title;
+      modalPrompt.textContent = prompt;
+      modalFeedback.textContent = "";
+      modalOptions.innerHTML = "";
+      modalCloseBtn.style.display = options.length ? "none" : "inline-block";
+      modalCloseBtn.textContent = closeLabel;
+
+      options.forEach((opt, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "option-btn";
+        btn.textContent = opt;
+        btn.addEventListener("click", () => onSelect(idx, btn));
+        modalOptions.appendChild(btn);
+      });
+
+      modalBackdrop.classList.add("open");
+    }
+
+    function closeModal() {
+      modalBackdrop.classList.remove("open");
+      state.busy = false;
+      rollBtn.disabled = false;
+    }
+
+    modalCloseBtn.addEventListener("click", closeModal);
+
+    function handleTileArrival(tile) {
+      if (tile.type === "quest") {
+        const base = QUESTS[tile.questId];
+        const variant = base.randomPool && Math.random() < 0.45 ? base.randomPool[0] : base;
+        const qData = { ...base, ...variant };
+        openModal({
+          tag: qData.tag,
+          title: qData.title,
+          prompt: qData.prompt,
+          options: qData.options,
+          onSelect: (idx, btn) => {
+            modalOptions.querySelectorAll("button").forEach(b => (b.disabled = true));
+            if (idx === qData.answer) {
+              btn.style.background = "#c8ebc4";
+              btn.style.borderColor = "#3b7749";
+              state.keys[tile.questId] = true;
+              playTone(660, 0.16, "triangle");
+              setTimeout(() => playTone(880, 0.22, "triangle"), 120);
+              modalFeedback.style.color = "#256032";
+              modalFeedback.textContent = `答對了！${qData.explain}`;
+              logBox.textContent = `🎉 ${qData.keyName} 通關！已取得鑰匙。`;
+            } else {
+              btn.style.background = "#f8d0ce";
+              btn.style.borderColor = "#b5433c";
+              playTone(260, 0.2, "sawtooth");
+              modalFeedback.style.color = "#9f2f28";
+              modalFeedback.textContent = `差一點！正確答案是「${qData.options[qData.answer]}」，下次再來拿鑰匙。`;
+              logBox.textContent = `💡 ${qData.title} 未通關，再繞一圈就能挑戰！`;
+            }
+            renderState();
+            modalCloseBtn.style.display = "inline-block";
+          }
+        });
+        return;
+      }
+
+      if (tile.type === "event") {
+        const events = [
+          { msg: "順風吹來！四位小朋友笑著往前多走 1 格。", step: 1 },
+          { msg: "在樹蔭下分享點心，體力滿分，原地休息。", step: 0 },
+          { msg: "小狐狸帶路，聽見遠方天空之城的鐘聲！", step: 0 }
+        ];
+        const ev = events[Math.floor(Math.random() * events.length)];
+        playTone(520, 0.14, "sine");
+        openModal({
+          tag: "旅途事件",
+          title: tile.name,
+          prompt: ev.msg,
+          closeLabel: ev.step ? "再走 1 格" : "繼續冒險"
+        });
+        if (ev.step) {
+          modalCloseBtn.onclick = () => {
+            modalBackdrop.classList.remove("open");
+            state.pos = (state.pos + ev.step) % TILES.length;
+            renderState();
+            state.busy = false;
+            rollBtn.disabled = false;
+          };
+        } else {
+          modalCloseBtn.onclick = closeModal;
+        }
+        return;
+      }
+
+      if (tile.type === "treasure") {
+        const count = Object.values(state.keys).filter(Boolean).length;
+        if (count === 4) {
+          playTone(523, 0.14, "triangle");
+          setTimeout(() => playTone(659, 0.14, "triangle"), 130);
+          setTimeout(() => playTone(784, 0.16, "triangle"), 260);
+          setTimeout(() => playTone(1046, 0.35, "triangle"), 400);
+          openModal({
+            tag: "通關慶典",
+            title: "✨ 打開天空之城寶藏！",
+            prompt: "四把鑰匙全部到位！兩位紅衣女孩、小哥哥與粉紅裙妹妹一起打開寶藏箱，獲得「風之谷小小冒險王」徽章！",
+            closeLabel: "再玩一局"
+          });
+          modalCloseBtn.onclick = () => {
+            closeModal();
+            resetGame();
+          };
+        } else {
+          openModal({
+            tag: "寶藏封印中",
+            title: "🗝️ 還差一點就能開箱",
+            prompt: `目前集滿 ${count} / 4 把鑰匙。請再繞棋盤把還沒通過的關卡完成，就能打開寶藏！`,
+            closeLabel: "繼續找鑰匙"
+          });
+          modalCloseBtn.onclick = closeModal;
+        }
+        return;
+      }
+
+      state.busy = false;
+      rollBtn.disabled = false;
+    }
+
+    function rollDice() {
+      if (state.busy) return;
+      state.busy = true;
+      rollBtn.disabled = true;
+      diceBox.classList.add("rolling");
+      playTone(390, 0.08, "square");
+
+      let ticks = 0;
+      const finalVal = Math.floor(Math.random() * 6) + 1;
+      const timer = setInterval(() => {
+        diceBox.textContent = Math.floor(Math.random() * 6) + 1;
+        ticks++;
+        if (ticks >= 7) {
+          clearInterval(timer);
+          diceBox.classList.remove("rolling");
+          diceBox.textContent = finalVal;
+          stepMove(finalVal);
+        }
+      }, 65);
+    }
+
+    function stepMove(steps) {
+      let left = steps;
+      const hop = () => {
+        if (left <= 0) {
+          const tile = TILES[state.pos];
+          logBox.textContent = `停在「${tile.name}」（#${state.pos + 1}）`;
+          handleTileArrival(tile);
+          return;
+        }
+        state.pos = (state.pos + 1) % TILES.length;
+        playTone(460, 0.07, "triangle");
+        renderState();
+        left--;
+        setTimeout(hop, 190);
+      };
+      hop();
+    }
+
+    function resetGame() {
+      state.pos = 0;
+      state.keys = { q1: false, q2: false, q3: false, q4: false };
+      state.busy = false;
+      diceBox.textContent = "🎲";
+      rollBtn.disabled = false;
+      logBox.textContent = "已重新開始！四位小朋友一起出發尋找 4 把鑰匙吧。";
+      renderState();
+    }
+
+    rollBtn.addEventListener("click", rollDice);
+    document.addEventListener("keydown", e => {
+      if (e.code === "Space" && !modalBackdrop.classList.contains("open")) {
+        e.preventDefault();
+        rollDice();
+      }
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", resetGame);
+    document.getElementById("soundBtn").addEventListener("click", e => {
+      state.sound = !state.sound;
+      e.target.textContent = state.sound ? "🔊 音效：開" : "🔇 音效：關";
+    });
+    document.getElementById("rulesBtn").addEventListener("click", () => {
+      if (state.busy) return;
+      state.busy = true;
+      rollBtn.disabled = true;
+      openModal({
+        tag: "遊戲說明",
+        title: "四人組隊闖關規則",
+        prompt: "1. 按「擲骰前進」或空白鍵讓四位小朋友繞行棋盤。\n2. 踩中 4 座關卡會依序挑戰數學（加法→四則）與國語（拼音→造句）。\n3. 集滿 4 把鑰匙後抵達「天空寶藏」即可開箱通關。",
+        closeLabel: "知道了"
+      });
+      modalCloseBtn.onclick = closeModal;
+    });
+
+    buildBoard();
+    renderState();
+  </script>
+</body>
+</html>
