@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>風之谷四人冒險：走路闖四關尋寶</title>
+  <style>
+    :root {
+      --sky-top: #73c2e6;
+      --sky-mid: #d7f2ff;
+      --hill-far: #9bc98d;
+      --hill-mid: #74b56a;
+      --grass: #5b9c52;
+      --path: #f0dfb4;
+      --path-edge: #c7ab76;
+      --parchment: #fbf5e6;
+      --ink: #253d42;
+      --gold: #f0b132;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+      color: var(--ink);
+      background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 52%, #e6f6d4 76%, var(--grass) 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px;
+      overflow-x: hidden;
+    }
+
+    .clouds {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    .cloud {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.72);
+      border-radius: 999px;
+      filter: blur(1.5px);
+      animation: drift linear infinite;
+    }
+    .cloud::before, .cloud::after {
+      content: "";
+      position: absolute;
+      background: inherit;
+      border-radius: 999px;
+    }
+    .cloud::before { width: 55%; height: 145%; top: -48%; left: 16%; }
+    .cloud::after { width: 45%; height: 120%; top: -30%; right: 14%; }
+
+    @keyframes drift {
+      from { transform: translateX(-220px); }
+      to { transform: translateX(calc(100vw + 240px)); }
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 980px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    header.topbar {
+      background: rgba(251, 245, 230, 0.94);
+      border: 2px solid #d4bc91;
+      border-radius: 20px;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: 0 8px 22px rgba(34, 58, 66, 0.16);
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: clamp(1.08rem, 2.5vw, 1.48rem);
+      color: #1f3e44;
+    }
+    header p {
+      margin: 2px 0 0;
+      font-size: 0.84rem;
+      color: #4f6b6d;
+    }
+
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    button {
+      font-family: inherit;
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+      border-radius: 14px;
+      transition: transform 0.12s ease, opacity 0.2s ease;
+    }
+    button:active:not(:disabled) { transform: scale(0.95); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: #fff9ec;
+      color: #26454a;
+      border: 2px solid #cbb48b;
+      padding: 7px 12px;
+      font-size: 0.88rem;
+    }
+
+    /* 主舞台 */
+    .stage {
+      position: relative;
+      height: 360px;
+      border-radius: 28px;
+      border: 3px solid #b59a6d;
+      overflow: hidden;
+      background: linear-gradient(180deg, #87cef0 0%, #dcf4ff 52%, #b8e1a6 52%, #7bb86a 100%);
+      box-shadow: 0 12px 28px rgba(31, 56, 62, 0.2);
+    }
+
+    .hill {
+      position: absolute;
+      bottom: 84px;
+      border-radius: 50% 50% 0 0;
+    }
+    .hill.h1 { width: 42%; height: 120px; left: -6%; background: var(--hill-far); }
+    .hill.h2 { width: 48%; height: 150px; left: 26%; background: var(--hill-mid); }
+    .hill.h3 { width: 44%; height: 115px; right: -8%; background: var(--hill-far); }
+
+    .ground {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 116px;
+      background: linear-gradient(180deg, #6db05e 0%, #4e8c45 100%);
+    }
+
+    .road {
+      position: absolute;
+      left: 24px; right: 24px; bottom: 42px;
+      height: 34px;
+      background: var(--path);
+      border: 3px solid var(--path-edge);
+      border-radius: 999px;
+      box-shadow: inset 0 -4px 0 rgba(168, 134, 78, 0.28);
+    }
+
+    /* 關卡站牌與寶藏 */
+    .checkpoints {
+      position: absolute;
+      left: 40px; right: 40px; bottom: 68px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+    }
+
+    .cp {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      width: 68px;
+      text-align: center;
+    }
+
+    .cp-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: #fff7df;
+      border: 3px solid #d49b2c;
+      display: grid;
+      place-items: center;
+      font-size: 1.35rem;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.18);
+      transition: transform 0.3s ease, background 0.3s ease, border-color 0.3s ease;
+    }
+
+    .cp.done .cp-icon {
+      background: #d7f2d0;
+      border-color: #3f8a48;
+      transform: scale(1.08);
+    }
+
+    .cp-label {
+      background: rgba(255, 252, 240, 0.92);
+      border: 1.5px solid #c9b081;
+      border-radius: 999px;
+      padding: 2px 7px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #274247;
+      white-space: nowrap;
+    }
+
+    /* 寶箱動畫 */
+    .chest-wrap {
+      position: relative;
+      width: 56px;
+      height: 52px;
+      display: grid;
+      place-items: center;
+    }
+    .chest {
+      font-size: 2.3rem;
+      line-height: 1;
+      filter: drop-shadow(0 4px 6px rgba(0,0,0,0.22));
+      transition: transform 0.4s cubic-bezier(.22,1.5,.36,1);
+    }
+    .chest.open {
+      transform: scale(1.25) rotate(-4deg);
+      animation: glowPulse 1.2s ease-in-out infinite;
+    }
+    @keyframes glowPulse {
+      0%, 100% { filter: drop-shadow(0 0 8px #ffe066) drop-shadow(0 0 18px #f7a81b); }
+      50% { filter: drop-shadow(0 0 16px #fff3a1) drop-shadow(0 0 30px #ffb703); }
+    }
+
+    /* 四人走路隊伍 */
+    .party-walker {
+      position: absolute;
+      bottom: 58px;
+      left: 6%;
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      transform: translateX(-50%);
+      transition: left 1.15s cubic-bezier(0.45, 0.05, 0.55, 0.95);
+      z-index: 5;
+    }
+
+    .kid {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+    }
+    .kid svg {
+      width: 48px;
+      height: 54px;
+      filter: drop-shadow(0 3px 3px rgba(0,0,0,0.2));
+    }
+    .kid span {
+      background: rgba(255, 253, 245, 0.92);
+      border-radius: 999px;
+      padding: 1px 6px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      color: #213a3f;
+      border: 1px solid #cbb68f;
+      white-space: nowrap;
+    }
+
+    .party-walker.walking .kid {
+      animation: walkBounce 0.28s ease-in-out infinite alternate;
+    }
+    .party-walker.walking .kid:nth-child(2) { animation-delay: 0.07s; }
+    .party-walker.walking .kid:nth-child(3) { animation-delay: 0.14s; }
+    .party-walker.walking .kid:nth-child(4) { animation-delay: 0.21s; }
+
+    @keyframes walkBounce {
+      from { transform: translateY(0) rotate(-3deg); }
+      to { transform: translateY(-9px) rotate(3deg); }
+    }
+
+    .party-walker.cheer .kid {
+      animation: cheerJump 0.45s ease-in-out infinite alternate;
+    }
+    @keyframes cheerJump {
+      from { transform: translateY(0); }
+      to { transform: translateY(-16px) scale(1.06); }
+    }
+
+    /* 慶典彩帶畫布 */
+    #fxCanvas {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 8;
+    }
+
+    /* 底部操作列 */
+    .panel {
+      background: rgba(251, 245, 230, 0.95);
+      border: 2px solid #d4bc91;
+      border-radius: 22px;
+      padding: 14px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 8px 22px rgba(34, 58, 66, 0.15);
+    }
+
+    .status-text {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: #214045;
+      flex: 1 1 240px;
+    }
+
+    .keys-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .key-pill {
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      background: #e6dfd1;
+      color: #7c7568;
+      border: 1.5px solid #c5b9a3;
+    }
+    .key-pill.ok {
+      background: #fff1c2;
+      color: #8a5600;
+      border-color: #d69d2c;
+    }
+
+    .btn-go {
+      background: linear-gradient(180deg, #f5b942 0%, #d88b1a 100%);
+      color: #fff;
+      padding: 12px 22px;
+      font-size: 1.05rem;
+      box-shadow: 0 4px 0 #9f610c;
+    }
+
+    /* 題目視窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 38, 44, 0.56);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 540px;
+      background: #fbf5e6;
+      border: 3px solid #c5a874;
+      border-radius: 24px;
+      padding: 20px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.32);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal-tag {
+      align-self: flex-start;
+      background: #e7f3e4;
+      color: #2f6132;
+      border: 1.5px solid #78b86b;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+    .modal h2 { margin: 0; font-size: 1.25rem; color: #203b40; }
+    .modal-prompt {
+      background: #fffdf7;
+      border: 1.5px solid #dcc8a4;
+      border-radius: 16px;
+      padding: 13px;
+      font-size: 1.04rem;
+      line-height: 1.5;
+    }
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .option-btn {
+      background: #fff9ec;
+      color: #233e43;
+      border: 2px solid #c6ae84;
+      padding: 11px;
+      font-size: 0.96rem;
+      text-align: left;
+      line-height: 1.35;
+    }
+    .option-btn:hover:not(:disabled) {
+      background: #fff0c7;
+      border-color: #d98a1c;
+    }
+    .modal-feedback { min-height: 22px; font-weight: 800; font-size: 0.95rem; }
+    .modal-footer { display: flex; justify-content: flex-end; }
+    .btn-primary {
+      background: linear-gradient(180deg, #569c65 0%, #3b7749 100%);
+      color: #fff;
+      padding: 10px 18px;
+      font-size: 0.98rem;
+    }
+
+    @media (max-width: 680px) {
+      .stage { height: 310px; }
+      .kid svg { width: 38px; height: 44px; }
+      .cp { width: 54px; }
+      .cp-icon { width: 38px; height: 38px; font-size: 1.1rem; }
+      .options-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="clouds" aria-hidden="true">
+    <div class="cloud" style="width:150px;height:40px;top:7%;animation-duration:44s;animation-delay:-8s;"></div>
+    <div class="cloud" style="width:200px;height:52px;top:18%;animation-duration:60s;animation-delay:-24s;"></div>
+    <div class="cloud" style="width:120px;height:34px;top:12%;animation-duration:36s;animation-delay:-3s;"></div>
+  </div>
+
+  <div class="app">
+    <header class="topbar">
+      <div>
+        <h1>🌿 風之谷四人冒險：走路闖四關尋寶</h1>
+        <p>大姊、二姊、哥哥、小花一起出發！闖過 4 關就能一起打開寶藏箱</p>
+      </div>
+      <div class="controls">
+        <button class="btn-secondary" id="soundBtn" type="button">🔊 音效：開</button>
+        <button class="btn-secondary" id="resetBtn" type="button">↺ 重新開始</button>
+      </div>
+    </header>
+
+    <section class="stage" id="stage">
+      <div class="hill h1"></div>
+      <div class="hill h2"></div>
+      <div class="hill h3"></div>
+      <div class="ground"></div>
+      <div class="road"></div>
+
+      <div class="checkpoints">
+        <div class="cp" id="cp-0"><div class="cp-icon">🚩</div><span class="cp-label">起點</span></div>
+        <div class="cp" id="cp-1"><div class="cp-icon">➕</div><span class="cp-label">1.加法</span></div>
+        <div class="cp" id="cp-2"><div class="cp-icon">ㄅ</div><span class="cp-label">2.拼音</span></div>
+        <div class="cp" id="cp-3"><div class="cp-icon">✖️</div><span class="cp-label">3.四則</span></div>
+        <div class="cp" id="cp-4"><div class="cp-icon">✍️</div><span class="cp-label">4.造句</span></div>
+        <div class="cp" id="cp-5">
+          <div class="chest-wrap"><div class="chest" id="chest">🧰</div></div>
+          <span class="cp-label">寶藏</span>
+        </div>
+      </div>
+
+      <div class="party-walker" id="walker"></div>
+      <canvas id="fxCanvas"></canvas>
+    </section>
+
+    <section class="panel">
+      <div class="status-text" id="statusText">準備好了嗎？點「出發走到第 1 關」，大家一起走路去闖關！</div>
+      <div class="keys-row" id="keysRow"></div>
+      <button class="btn-go" id="goBtn" type="button">出發走到第 1 關</button>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <span class="modal-tag" id="modalTag">關卡</span>
+      <h2 id="modalTitle">標題</h2>
+      <div class="modal-prompt" id="modalPrompt">題目</div>
+      <div class="options-grid" id="modalOptions"></div>
+      <div class="modal-feedback" id="modalFeedback"></div>
+      <div class="modal-footer">
+        <button class="btn-primary" id="modalCloseBtn" type="button" style="display:none;">繼續冒險</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PARTY = [
+      { id: "sister1", name: "大姊", shirt: "#d64541", hair: "#2f241d", style: "hoodie" },
+      { id: "sister2", name: "二姊", shirt: "#e06236", hair: "#2b211a", style: "bangs" },
+      { id: "brother", name: "哥哥", shirt: "#537599", hair: "#1f1d1c", style: "boy" },
+      { id: "xiaohua", name: "小花", shirt: "#f29bc0", hair: "#2b2024", style: "pigtails" }
+    ];
+
+    function kidSVG(m) {
+      const extraHair = m.style === "pigtails"
+        ? `<circle cx="14" cy="20" r="6" fill="${m.hair}"/><circle cx="50" cy="20" r="6" fill="${m.hair}"/>`
+        : m.style === "hoodie"
+        ? `<path d="M16 34 Q32 28 48 34 L50 54 L14 54 Z" fill="${m.shirt}" opacity="0.5"/>`
+        : "";
+      const bangs = m.style === "boy"
+        ? `<path d="M19 21 Q32 11 45 21 L44 15 Q32 8 20 15 Z" fill="${m.hair}"/>`
+        : `<path d="M19 23 Q32 17 45 23 L45 14 Q32 7 19 14 Z" fill="${m.hair}"/>`;
+      return `
+        <svg viewBox="0 0 64 70" aria-hidden="true">
+          ${extraHair}
+          <rect x="23" y="54" width="6" height="12" rx="3" fill="#4f6d8a"/>
+          <rect x="35" y="54" width="6" height="12" rx="3" fill="#4f6d8a"/>
+          <path d="M17 56 C18 40, 46 40, 47 56 Z" fill="${m.shirt}"/>
+          <circle cx="32" cy="26" r="14" fill="#fbd7be"/>
+          ${bangs}
+          <circle cx="27" cy="28" r="2.2" fill="#23292a"/>
+          <circle cx="37" cy="28" r="2.2" fill="#23292a"/>
+          <path d="M28 34 Q32 37 36 34" stroke="#8b4d47" stroke-width="2" fill="none" stroke-linecap="round"/>
+        </svg>
+      `;
+    }
+
+    const QUESTS = [
+      {
+        keyLabel: "加法",
+        tag: "數學・入門加法",
+        title: "風之草原的果實加法",
+        prompt: "大姊在草地採了 18 顆蘋果，二姊又找到 27 顆，一共有幾顆蘋果？",
+        options: ["45 顆", "35 顆", "43 顆", "55 顆"],
+        answer: 0,
+        explain: "18 + 27 = 45，拿到第一把「草原鑰匙」！"
+      },
+      {
+        keyLabel: "拼音",
+        tag: "國語・注音拼音",
+        title: "浮空石碑的拼音密碼",
+        prompt: "下面哪一個注音拼讀可以拼出「飛翔」？",
+        options: ["ㄈㄟ ㄒㄧㄤˊ", "ㄈㄟ ㄑㄧㄤˊ", "ㄏㄟ ㄒㄧㄤˊ", "ㄈㄟ ㄕㄤˊ"],
+        answer: 0,
+        explain: "「飛」是 ㄈㄟ、「翔」是 ㄒㄧㄤˊ，拿到第二把「雲朵鑰匙」！"
+      },
+      {
+        keyLabel: "四則",
+        tag: "數學・四則運算",
+        title: "天空之城的齒輪算式",
+        prompt: "先算括號再算乘除：( 12 + 8 ) × 3 − 10 等於多少？",
+        options: ["50", "38", "60", "26"],
+        answer: 0,
+        explain: "(12 + 8) × 3 − 10 = 20 × 3 − 10 = 50，拿到第三把「齒輪鑰匙」！"
+      },
+      {
+        keyLabel: "造句",
+        tag: "國語・造樣造句",
+        title: "守望塔的造樣造句",
+        prompt: "例句：「微風吹過山谷，樹葉像跳舞一樣搖擺。」下面哪一句最符合造樣造句？",
+        options: [
+          "陽光灑滿操場，操場像鋪了一層金粉。",
+          "因為下雨了，所以我帶傘。",
+          "今天天氣很好，我們去公園。",
+          "小狗在叫，貓在睡覺。"
+        ],
+        answer: 0,
+        explain: "用「……像……一樣」的譬喻句式最到位！四把鑰匙全部集齊！"
+      }
+    ];
+
+    const STOP_POS = [10, 27, 44, 61, 78, 91];
+    const state = { step: 0, keys: [false, false, false, false], busy: false, sound: true };
+
+    let audioCtx = null;
+    function playTone(freq, dur = 0.14, type = "triangle") {
+      if (!state.sound) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.11, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch (_) {}
+    }
+
+    const walker = document.getElementById("walker");
+    const chest = document.getElementById("chest");
+    const keysRow = document.getElementById("keysRow");
+    const statusText = document.getElementById("statusText");
+    const goBtn = document.getElementById("goBtn");
+    const modalBackdrop = document.getElementById("modalBackdrop");
+    const modalTag = document.getElementById("modalTag");
+    const modalTitle = document.getElementById("modalTitle");
+    const modalPrompt = document.getElementById("modalPrompt");
+    const modalOptions = document.getElementById("modalOptions");
+    const modalFeedback = document.getElementById("modalFeedback");
+    const modalCloseBtn = document.getElementById("modalCloseBtn");
+    const fxCanvas = document.getElementById("fxCanvas");
+    const ctx = fxCanvas.getContext("2d");
+
+    function renderParty() {
+      walker.innerHTML = PARTY.map(m => `<div class="kid">${kidSVG(m)}<span>${m.name}</span></div>`).join("");
+      walker.style.left = `${STOP_POS[0]}%`;
+    }
+
+    function renderUI() {
+      keysRow.innerHTML = QUESTS.map((q, i) =>
+        `<span class="key-pill ${state.keys[i] ? "ok" : ""}">${state.keys[i] ? "🗝️" : "🔒"} ${q.keyLabel}</span>`
+      ).join("");
+
+      for (let i = 1; i <= 4; i++) {
+        document.getElementById(`cp-${i}`).classList.toggle("done", state.keys[i - 1]);
+      }
+
+      if (state.step < 4) {
+        goBtn.textContent = `出發走到第 ${state.step + 1} 關`;
+      } else if (state.step === 4) {
+        goBtn.textContent = "一起走去開寶藏！";
+      } else {
+        goBtn.textContent = "再玩一次";
+      }
+    }
+
+    // 彩帶慶典動畫
+    let particles = [];
+    let fxAnim = null;
+    function launchConfetti() {
+      const rect = fxCanvas.parentElement.getBoundingClientRect();
+      fxCanvas.width = rect.width;
+      fxCanvas.height = rect.height;
+      const colors = ["#ffd166", "#ef476f", "#06d6a0", "#4ea8de", "#fff3b0"];
+      particles = Array.from({ length: 70 }, () => ({
+        x: fxCanvas.width * 0.88,
+        y: fxCanvas.height * 0.62,
+        vx: (Math.random() - 0.55) * 9,
+        vy: -Math.random() * 8 - 3,
+        size: Math.random() * 7 + 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        life: 120 + Math.random() * 40
+      }));
+      if (fxAnim) cancelAnimationFrame(fxAnim);
+      const tick = () => {
+        ctx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+        particles.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.16;
+          p.life--;
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x, p.y, p.size, p.size * 0.7);
+        });
+        particles = particles.filter(p => p.life > 0);
+        if (particles.length) fxAnim = requestAnimationFrame(tick);
+      };
+      tick();
+    }
+
+    function openQuestModal(idx) {
+      const q = QUESTS[idx];
+      modalTag.textContent = q.tag;
+      modalTitle.textContent = q.title;
+      modalPrompt.textContent = q.prompt;
+      modalFeedback.textContent = "";
+      modalOptions.innerHTML = "";
+      modalCloseBtn.style.display = "none";
+
+      q.options.forEach((opt, i) => {
+        const btn = document.createElement("button");
+        btn.className = "option-btn";
+        btn.textContent = opt;
+        btn.addEventListener("click", () => {
+          if (i === q.answer) {
+            modalOptions.querySelectorAll("button").forEach(b => (b.disabled = true));
+            btn.style.background = "#c8ebc4";
+            btn.style.borderColor = "#3b7749";
+            state.keys[idx] = true;
+            state.step = idx + 1;
+            playTone(660, 0.15);
+            setTimeout(() => playTone(880, 0.22), 120);
+            modalFeedback.style.color = "#256032";
+            modalFeedback.textContent = `答對了！${q.explain}`;
+            statusText.textContent = `太棒了！大姊、二姊、哥哥、小花一起通過第 ${idx + 1} 關！`;
+            renderUI();
+            modalCloseBtn.style.display = "inline-block";
+            modalCloseBtn.textContent = idx === 3 ? "準備開寶藏" : "繼續往前走";
+            modalCloseBtn.onclick = () => {
+              modalBackdrop.classList.remove("open");
+              state.busy = false;
+              goBtn.disabled = false;
+            };
+          } else {
+            btn.style.background = "#f8d0ce";
+            btn.style.borderColor = "#b5433c";
+            btn.disabled = true;
+            playTone(250, 0.18, "sawtooth");
+            modalFeedback.style.color = "#9f2f28";
+            modalFeedback.textContent = "再想想看，選另外一個答案試試！";
+          }
+        });
+        modalOptions.appendChild(btn);
+      });
+
+      modalBackdrop.classList.add("open");
+    }
+
+    function openTreasureCelebration() {
+      state.step = 5;
+      chest.textContent = "💎";
+      chest.classList.add("open");
+      walker.classList.add("cheer");
+      launchConfetti();
+      playTone(523, 0.14);
+      setTimeout(() => playTone(659, 0.14), 130);
+      setTimeout(() => playTone(784, 0.16), 260);
+      setTimeout(() => playTone(1046, 0.38), 400);
+      statusText.textContent = "🎉 寶藏打開了！大姊、二姊、哥哥、小花一起獲得「風之谷尋寶王」！";
+      renderUI();
+
+      modalTag.textContent = "開寶藏慶典";
+      modalTitle.textContent = "✨ 四位小朋友成功打開寶藏！";
+      modalPrompt.textContent = "四把鑰匙閃閃發光，寶藏箱轟隆隆打開了！大姊、二姊、哥哥、小花一起歡呼慶祝，獲得閃亮寶石與冒險徽章！";
+      modalOptions.innerHTML = "";
+      modalFeedback.textContent = "";
+      modalCloseBtn.style.display = "inline-block";
+      modalCloseBtn.textContent = "再看大家歡呼";
+      modalCloseBtn.onclick = () => {
+        modalBackdrop.classList.remove("open");
+        state.busy = false;
+        goBtn.disabled = false;
+      };
+      modalBackdrop.classList.add("open");
+    }
+
+    goBtn.addEventListener("click", () => {
+      if (state.busy) return;
+      if (state.step === 5) {
+        resetGame();
+        return;
+      }
+
+      state.busy = true;
+      goBtn.disabled = true;
+      walker.classList.remove("cheer");
+      walker.classList.add("walking");
+      const targetIndex = state.step + 1;
+      walker.style.left = `${STOP_POS[targetIndex]}%`;
+      playTone(420, 0.1);
+      statusText.textContent = targetIndex <= 4
+        ? `大姊、二姊、哥哥、小花正在走到第 ${targetIndex} 關…`
+        : "大家一起衝向寶藏箱囉…";
+
+      setTimeout(() => {
+        walker.classList.remove("walking");
+        if (targetIndex <= 4) {
+          openQuestModal(targetIndex - 1);
+        } else {
+          openTreasureCelebration();
+        }
+      }, 1180);
+    });
+
+    function resetGame() {
+      state.step = 0;
+      state.keys = [false, false, false, false];
+      state.busy = false;
+      walker.classList.remove("walking", "cheer");
+      walker.style.left = `${STOP_POS[0]}%`;
+      chest.textContent = "🧰";
+      chest.classList.remove("open");
+      if (fxAnim) cancelAnimationFrame(fxAnim);
+      ctx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+      statusText.textContent = "準備好了嗎？點「出發走到第 1 關」，大家一起走路去闖關！";
+      goBtn.disabled = false;
+      renderUI();
+    }
+
+    document.getElementById("resetBtn").addEventListener("click", resetGame);
+    document.getElementById("soundBtn").addEventListener("click", e => {
+      state.sound = !state.sound;
+      e.target.textContent = state.sound ? "🔊 音效：開" : "🔇 音效：關";
+    });
+
+    renderParty();
+    renderUI();
+  </script>
+</body>
+</html>
